@@ -121,7 +121,7 @@ OPENCLAW_CONTAINER="openclaw-gateway"
 OPENCLAW_NATIVE=true
 # OPENCLAW_MAC_CONFIG_DIR="$HOME/.openclaw"  # Default — change if non-standard
 ```
-Reads config files and logs from disk. Docker inspect and stats are unavailable, so 12 tests skip: health, CPU, memory, PIDs, healthcheck, restart count, container user, PID limit, uptime, memory limit, the gateway-token env check, and startup latency. With Slack, Discord, and a memory server configured, the other 98 of the 110 tests run.
+Reads config files and logs from disk. Ten tests skip because Docker inspect and stats are empty: health, CPU, memory, PIDs, healthcheck, restart count, PID limit, uptime, memory limit, and startup latency. Two more skip because native mode has no container user and cannot read the gateway process environment. With Slack, Discord, and a memory server configured, the other 98 of the 110 tests run.
 
 **Method D: API-only** — leave all access vars empty. Runs the core HTTP check (1) and latency (5). When `OPENCLAW_MEMORY_SERVER_URL` is set, the memory section (21) runs too: 27 tests with a memory server, 6 without.
 
