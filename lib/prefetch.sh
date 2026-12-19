@@ -16,7 +16,7 @@ prefetch() {
 
     if ! has_container_access; then
         echo -e "${YELLOW}No container access configured — running in API-only mode${NC}"
-        echo -e "${DIM}(Only core HTTP and memory API tests will run)${NC}"
+        echo -e "${DIM}(Core HTTP, latency, and memory API tests will run)${NC}"
         return 0
     fi
 
