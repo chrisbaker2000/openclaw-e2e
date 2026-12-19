@@ -250,6 +250,14 @@ fi
 [ "$SLACK_ENABLED" = "true" ] && echo "OPENCLAW_SLACK_ENABLED=true" >> "$ENV_FILE"
 [ "$DISCORD_ENABLED" = "true" ] && echo "OPENCLAW_DISCORD_ENABLED=true" >> "$ENV_FILE"
 
+cat >> "$ENV_FILE" << 'EOF'
+
+# Context optimization is off. A stock workspace (BOOTSTRAP.md, a README,
+# non-zero humanDelay) is valid. Uncomment to enforce the lean-workspace
+# budgets documented in .env.example:
+# OPENCLAW_STRICT_WORKSPACE=true
+EOF
+
 echo -e "${GREEN}  Written to $ENV_FILE${NC}"
 
 # ─── Smoke test ───────────────────────────────────────────────────────

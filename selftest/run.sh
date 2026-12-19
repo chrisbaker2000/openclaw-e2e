@@ -1,7 +1,8 @@
 #!/bin/bash
 # selftest/run.sh — offline tests for the harness itself (no gateway needed).
 # Locks: env-over-.env precedence, thinking-level schema, manifest-candidate
-# filtering, and the HTTP timeout on every curl in tests/.
+# filtering, the HTTP timeout on every curl in tests/, and context checks
+# staying off for a stock workspace unless OPENCLAW_STRICT_WORKSPACE=true.
 set -uo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -188,6 +189,129 @@ if python3 -c 'import json, sys; b = json.load(open(sys.argv[1])); sys.exit(0 if
   ok "model name with quote/backslash yields a valid JSON body"
 else
   bad "invalid JSON body for odd model name: $(cat "${FIX:?}/cp/body.2" 2>/dev/null)"
+fi
+
+echo "10. Context optimization stays off for a stock workspace unless opted in"
+stock="${FIX:?}/stock-oc"
+mkdir -p "$stock/workspace"
+printf 'bootstrap\n' > "$stock/workspace/BOOTSTRAP.md"
+printf 'readme\n' > "$stock/workspace/README.md"
+printf 'agents\n' > "$stock/workspace/AGENTS.md"
+printf '%s\n' '{"agents":{"defaults":{"humanDelay":{"minMs":800,"maxMs":2500}}}}' > "$stock/openclaw.json"
+
+lean="${FIX:?}/lean-oc"
+mkdir -p "$lean/workspace"
+for f in AGENTS.md CLAUDE.md SOUL.md TOOLS.md IDENTITY.md USER.md HEARTBEAT.md MEMORY.md; do
+  printf 'ok\n' > "$lean/workspace/$f"
+done
+printf '%s\n' '{"agents":{"defaults":{"humanDelay":{"minMs":0,"maxMs":0}}}}' > "$lean/openclaw.json"
+
+# Copy the harness so this machine's .env cannot turn the flag on.
+ctx_repo="${FIX:?}/ctxrepo"
+mkdir -p "$ctx_repo/lib" "$ctx_repo/tests"
+cp "$REPO_DIR/lib/output.sh" "$REPO_DIR/lib/config.sh" "$REPO_DIR/lib/transport.sh" "$ctx_repo/lib/"
+cp "$REPO_DIR/tests/context.sh" "$ctx_repo/tests/"
+
+default_flag=$(env -i PATH="$PATH" HOME="$HOME" /bin/bash -c "source '$ctx_repo/lib/config.sh'; printf '%s' \"\$OPENCLAW_STRICT_WORKSPACE\"")
+[[ "$default_flag" == "false" ]] && ok "OPENCLAW_STRICT_WORKSPACE defaults to false" \
+  || bad "strict-workspace default is '$default_flag'"
+
+# $2 is the flag value. "-" means unset it before config.sh applies the default.
+run_context() {
+  local cfg="$1" strict="$2" section="$3"
+  env -i PATH="$PATH" HOME="$HOME" \
+    OPENCLAW_NATIVE=true \
+    OPENCLAW_MAC_CONFIG_DIR="$cfg" \
+    OPENCLAW_GATEWAY_URL= \
+    OPENCLAW_STRICT_WORKSPACE="$strict" \
+    OPENCLAW_MAX_WORKSPACE_MD_FILES=10 \
+    OPENCLAW_MAX_WORKSPACE_MD_BYTES=8000 \
+    OPENCLAW_MAX_BOOTSTRAP_TOKENS=2000 \
+    OPENCLAW_FRAMEWORK_MD_FILES='AGENTS.md,CLAUDE.md,SOUL.md,TOOLS.md,IDENTITY.md,USER.md,HEARTBEAT.md,MEMORY.md' \
+    OC_SECTION="$section" \
+    OC_CONFIG_FILE="$cfg/openclaw.json" \
+    OC_REPO="$ctx_repo" \
+    /bin/bash -c '
+      if [ "$OPENCLAW_STRICT_WORKSPACE" = "-" ]; then unset OPENCLAW_STRICT_WORKSPACE; fi
+      source "$OC_REPO/lib/output.sh"
+      source "$OC_REPO/lib/config.sh"
+      source "$OC_REPO/lib/transport.sh"
+      source "$OC_REPO/tests/context.sh"
+      SECTION_FILTER="$OC_SECTION"
+      GATEWAY_CONFIG=$(cat "$OC_CONFIG_FILE")
+      test_context
+      printf "COUNTS:%s:%s:%s\n" "$PASS_COUNT" "$FAIL_COUNT" "$SKIP_COUNT"
+    '
+}
+
+out=$(run_context "$stock" - "")
+counts=$(printf '%s\n' "$out" | grep '^COUNTS:' | tail -1)
+if [[ "$counts" == "COUNTS:0:0:0" && "$out" != *"Context Optimization"* && "$out" != *"✗"* ]]; then
+  ok "unset flag does not fail BOOTSTRAP.md, README.md, or a non-zero humanDelay"
+else
+  bad "default context run: ${counts:-missing} $(printf '%s' "$out" | tr '\n' ' ')"
+fi
+
+out=$(env -i PATH="$PATH" HOME="$HOME" \
+  OPENCLAW_NATIVE=false \
+  OPENCLAW_SSH_HOST= \
+  OPENCLAW_DOCKER_BIN= \
+  OPENCLAW_GATEWAY_URL= \
+  OPENCLAW_STRICT_WORKSPACE=true \
+  OC_SECTION=context \
+  OC_CONFIG_FILE="$stock/openclaw.json" \
+  OC_REPO="$ctx_repo" \
+  /bin/bash -c '
+    source "$OC_REPO/lib/output.sh"
+    source "$OC_REPO/lib/config.sh"
+    source "$OC_REPO/lib/transport.sh"
+    source "$OC_REPO/tests/context.sh"
+    SECTION_FILTER="$OC_SECTION"
+    GATEWAY_CONFIG=$(cat "$OC_CONFIG_FILE")
+    test_context
+    printf "COUNTS:%s:%s:%s\n" "$PASS_COUNT" "$FAIL_COUNT" "$SKIP_COUNT"
+  ')
+counts=$(printf '%s\n' "$out" | grep '^COUNTS:' | tail -1)
+if [[ "$counts" == "COUNTS:0:0:0" && "$out" == *"needs container access"* && "$out" != *"✗"* ]]; then
+  ok "--section context without container access explains the prerequisite"
+else
+  bad "no-access hint: ${counts:-missing} $(printf '%s' "$out" | tr '\n' ' ')"
+fi
+
+out=$(run_context "$stock" false context)
+counts=$(printf '%s\n' "$out" | grep '^COUNTS:' | tail -1)
+if [[ "$counts" == "COUNTS:0:0:0" && "$out" == *"Set OPENCLAW_STRICT_WORKSPACE=true"* && "$out" != *"✗"* ]]; then
+  ok "--section context explains the opt-in when the flag is off"
+else
+  bad "section hint: ${counts:-missing} $(printf '%s' "$out" | tr '\n' ' ')"
+fi
+
+out=$(run_context "$stock" TRUE "")
+counts=$(printf '%s\n' "$out" | grep '^COUNTS:' | tail -1)
+if [[ "$counts" == "COUNTS:0:0:0" && "$out" != *"Context Optimization"* ]]; then
+  ok "only the exact value true enables context checks"
+else
+  bad "TRUE should not enable context checks: ${counts:-missing}"
+fi
+
+out=$(run_context "$stock" true "")
+counts=$(printf '%s\n' "$out" | grep '^COUNTS:' | tail -1)
+if [[ "$counts" == "COUNTS:4:4:0" \
+  && "$out" == *"README.md in workspace root"* \
+  && "$out" == *"BOOTSTRAP.md in workspace root"* \
+  && "$out" == *"humanDelay:"* \
+  && "$out" == *"Stale docs in workspace: BOOTSTRAP.md README.md"* ]]; then
+  ok "opt-in still fails a stock workspace (README, BOOTSTRAP, humanDelay, extra docs)"
+else
+  bad "opt-in stock workspace: ${counts:-missing} $(printf '%s' "$out" | tr '\n' ' ')"
+fi
+
+out=$(run_context "$lean" true "")
+counts=$(printf '%s\n' "$out" | grep '^COUNTS:' | tail -1)
+if [[ "$counts" == "COUNTS:8:0:0" && "$out" == *"Context Optimization (8 tests)"* && "$out" != *"✗"* ]]; then
+  ok "opt-in passes a lean workspace with humanDelay 0/0"
+else
+  bad "lean workspace: ${counts:-missing} $(printf '%s' "$out" | tr '\n' ' ')"
 fi
 
 echo ""

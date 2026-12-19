@@ -89,7 +89,11 @@ OPENCLAW_MAX_SKILLS_MS="${OPENCLAW_MAX_SKILLS_MS:-3000}"
 # threshold so a single GC pause / cold cache / transient blip can't flake a run.
 OPENCLAW_LATENCY_SAMPLES="${OPENCLAW_LATENCY_SAMPLES:-5}"
 
-# ─── Context optimization thresholds ─────────────────────────────
+# ─── Context optimization (opt-in; see tests/context.sh) ─────────
+# Off by default. A stock workspace includes BOOTSTRAP.md until first-run
+# finishes, often a README, and a non-zero humanDelay. Those are valid.
+# Exact value "true" enables the 8 lean-workspace checks.
+OPENCLAW_STRICT_WORKSPACE="${OPENCLAW_STRICT_WORKSPACE:-false}"
 OPENCLAW_MAX_WORKSPACE_MD_FILES="${OPENCLAW_MAX_WORKSPACE_MD_FILES:-10}"
 OPENCLAW_MAX_WORKSPACE_MD_BYTES="${OPENCLAW_MAX_WORKSPACE_MD_BYTES:-8000}"
 OPENCLAW_MAX_BOOTSTRAP_TOKENS="${OPENCLAW_MAX_BOOTSTRAP_TOKENS:-2000}"
@@ -119,6 +123,8 @@ parse_args() {
                 echo "Sections: core, config, cron, plugins, memory, channels,"
                 echo "          runtime, environment, context, latency,"
                 echo "          custom-provider + any tests/local/*.sh modules"
+                echo ""
+                echo "Context optimization (8 checks) runs only with container access and OPENCLAW_STRICT_WORKSPACE=true."
                 echo ""
                 echo "Configuration: create a .env file (see .env.example)"
                 exit 0
