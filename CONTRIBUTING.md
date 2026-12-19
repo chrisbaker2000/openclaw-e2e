@@ -24,7 +24,7 @@ Each test module in `tests/` covers a specific domain:
 | `channels.sh` | Slack/Discord connectivity | Explicitly enabled |
 | `runtime.sh` | Container runtime checks | Container access |
 | `environment.sh` | Env vars, log scanning | Container access |
-| `context.sh` | Workspace .md budgets, bloat detection | Container access |
+| `context.sh` | Lean-workspace budgets (opt-in) | Container access and `OPENCLAW_STRICT_WORKSPACE=true` |
 | `latency.sh` | Performance benchmarks | Gateway URL |
 | `custom-provider.sh` | Custom provider endpoints | Provider config |
 

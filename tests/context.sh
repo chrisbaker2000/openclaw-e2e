@@ -1,10 +1,26 @@
 # tests/context.sh — Context Optimization
-# Validates that the workspace stays lean to minimize per-turn token overhead.
-# Every .md file in the workspace root is injected into every agent turn.
+# Opt-in. Every .md file in the workspace root is injected into every agent
+# turn, but a stock OpenClaw workspace is still valid: BOOTSTRAP.md until
+# first-run finishes, a README, and a non-zero humanDelay are all normal.
+# Set OPENCLAW_STRICT_WORKSPACE=true to enforce the lean-workspace budget.
 
 test_context() {
     should_run "context" || return 0
-    has_container_access || return 0
+    # Why before section: these 8 checks are preferences, not OpenClaw requirements.
+    # Returning here keeps them out of the default pass/fail/skip totals.
+    # A full run stays quiet; --section context says which prerequisite is missing.
+    if ! has_container_access; then
+        if echo ",${SECTION_FILTER:-}," | grep -q ",context,"; then
+            echo -e "${DIM}Context optimization needs container access (native, Docker, or SSH).${NC}"
+        fi
+        return 0
+    fi
+    if [ "${OPENCLAW_STRICT_WORKSPACE:-false}" != "true" ]; then
+        if echo ",${SECTION_FILTER:-}," | grep -q ",context,"; then
+            echo -e "${DIM}Context optimization is off. Set OPENCLAW_STRICT_WORKSPACE=true to run these 8 checks.${NC}"
+        fi
+        return 0
+    fi
     section "Context Optimization (8 tests)"
 
     local WS="$_PROC_CONFIG_DIR/workspace"

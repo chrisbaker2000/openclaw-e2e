@@ -2,11 +2,9 @@
 
 # OpenClaw E2E Test Suite
 
-> **Note**: The homelab gateway runs **natively on the Mac Mini M4 Pro**. For homelab testing, use the local test suite at `~/.openclaw/bin/openclaw-test.sh` (370 tests across 28 sections). This repository is the portable suite for other gateway deployments.
+Post-update end-to-end tests for any [OpenClaw](https://openclaw.ai) gateway. Catches regressions after updates, config changes, or infrastructure modifications.
 
-Post-update end-to-end tests for [OpenClaw](https://openclaw.ai) gateway deployments. Catches regressions after updates, config changes, or infrastructure modifications.
-
-**110 tests across 11 categories** when container access, Slack, Discord, and a memory server are configured. Ten categories have fixed counts (the table below) that sum to 110. Custom-provider adds one endpoint check plus one check per configured model. Runs in under 2 minutes. Zero dependencies beyond `bash`, `curl`, and `python3`.
+**102 tests** when container access, Slack, Discord, and a memory server are configured. These nine categories sum to 102: Core, Config, Cron, Plugins, Memory, Channels, Runtime, Environment, and Latency. Context adds 8 when `OPENCLAW_STRICT_WORKSPACE=true` (110). Custom-provider adds one endpoint check plus one check per configured model. Runs in under 2 minutes. Zero dependencies beyond `bash`, `curl`, and `python3`.
 
 ## Quick Start
 
@@ -57,13 +55,9 @@ Container: local → openclaw-gateway
   ✓ Store: OPENCLAW_E2E_TEST_1772217571 (200)
   ○ Search (topic filter): server returns 500 (known bug in 0.13.x) (skipped)
   ...
-
-════════════════════════════════════════
-  106 passed, 0 failed, 3 skipped
-════════════════════════════════════════
 ```
 
-The transcript is abbreviated. Current section sizes are in the table below: 110 tests when container access, Slack, Discord, and a memory server are configured.
+The transcript is abbreviated and is not a current total. Section sizes are in the table below: 102 tests when container access, Slack, Discord, and a memory server are configured. Context optimization adds 8 when enabled.
 
 Tests **skip** (not fail) when a feature isn't configured. Start with just a gateway URL and add more as needed.
 
@@ -79,7 +73,7 @@ Tests **skip** (not fail) when a feature isn't configured. Start with just a gat
 | **Channels** | 11 | Slack/Discord connectivity, policies, modes |
 | **Runtime** | 7 | Node.js version, container stability, uptime, memory limit |
 | **Environment** | 11 | Error scanning, dangerous flags, security violations |
-| **Context** | 8 | Workspace .md budgets, bloat detection, token estimation |
+| **Context** | 8 | Opt-in (`OPENCLAW_STRICT_WORKSPACE=true`): workspace .md budgets, no README or BOOTSTRAP in the workspace root, humanDelay 0/0 |
 | **Latency** | 5 | Gateway HTTP, memory search, skills compilation, startup time |
 | **Custom Provider** | N | Endpoint reachability for custom providers (Anthropic direct, Bedrock, etc.) |
 
@@ -101,7 +95,7 @@ OPENCLAW_NATIVE=true OPENCLAW_GATEWAY_URL=http://localhost:18789 ./openclaw-test
 
 ### Gateway Access
 
-Gateway access enables config validation, cron, plugin, runtime, environment, and context tests. Choose one method:
+Gateway access enables config validation, cron, plugin, runtime, and environment tests. Context checks also need `OPENCLAW_STRICT_WORKSPACE=true`. Choose one method:
 
 **Method A: SSH + Docker** (gateway on a remote host — NAS, VPS, etc.)
 ```bash
@@ -121,9 +115,9 @@ OPENCLAW_CONTAINER="openclaw-gateway"
 OPENCLAW_NATIVE=true
 # OPENCLAW_MAC_CONFIG_DIR="$HOME/.openclaw"  # Default — change if non-standard
 ```
-Reads config files and logs from disk. Ten tests skip because Docker inspect and stats are empty: health, CPU, memory, PIDs, healthcheck, restart count, PID limit, uptime, memory limit, and startup latency. Two more skip because native mode has no container user and cannot read the gateway process environment. With Slack, Discord, and a memory server configured, the other 98 of the 110 tests run.
+Reads config files and logs from disk. Ten tests skip because Docker inspect and stats are empty: health, CPU, memory, PIDs, healthcheck, restart count, PID limit, uptime, memory limit, and startup latency. Two more skip because native mode has no container user and cannot read the gateway process environment. With Slack, Discord, and a memory server configured, the other 90 of the 102 tests run. `OPENCLAW_STRICT_WORKSPACE=true` adds the 8 context checks (98 of 110).
 
-**Method D: API-only** — leave all access vars empty. Runs the core HTTP check (1) and latency (5). When `OPENCLAW_MEMORY_SERVER_URL` is set, the memory section (21) runs too: 27 tests with a memory server, 6 without.
+**Method D: API-only** — leave all access vars empty. Runs the core HTTP check (1) and latency (5). When `OPENCLAW_MEMORY_SERVER_URL` is set, the memory section (21) runs too: 27 tests with a memory server, 6 without. Context checks need container access, so they do not run in this mode.
 
 ### Optional Features
 
@@ -134,6 +128,7 @@ Reads config files and logs from disk. Ten tests skip because Docker inspect and
 | Discord | `OPENCLAW_DISCORD_ENABLED=true` | Discord connectivity and policy checks |
 | Version pin | `OPENCLAW_EXPECTED_VERSION` | Fails if gateway version doesn't match |
 | Custom provider | `OPENCLAW_CUSTOM_PROVIDER_*` | Tests custom providers (Bedrock, etc.) |
+| Strict workspace | `OPENCLAW_STRICT_WORKSPACE=true` | 8 context-optimization checks (exact string `true`) |
 
 ### Tuning Thresholds
 
@@ -146,7 +141,7 @@ OPENCLAW_MAX_MEMORY_SEARCH_MS=3000    # default
 OPENCLAW_MAX_HEALTH_MS=1000           # default
 OPENCLAW_MAX_SKILLS_MS=3000           # default
 
-# Context optimization (workspace .md file budgets)
+# Context optimization — applied only when OPENCLAW_STRICT_WORKSPACE=true
 OPENCLAW_MAX_WORKSPACE_MD_FILES=10    # default
 OPENCLAW_MAX_WORKSPACE_MD_BYTES=8000  # default
 OPENCLAW_MAX_BOOTSTRAP_TOKENS=2000    # default
@@ -166,11 +161,11 @@ See [`.env.example`](.env.example) for the full list, or [`examples/`](examples/
 ./openclaw-test.sh --gateway-url http://10.0.0.5:18789  # Override URL
 ```
 
-Available sections: `core`, `config`, `cron`, `plugins`, `memory`, `channels`, `runtime`, `environment`, `context`, `latency`, `custom-provider`
+Available sections: `core`, `config`, `cron`, `plugins`, `memory`, `channels`, `runtime`, `environment`, `context`, `latency`, `custom-provider`. `context` runs only with container access and `OPENCLAW_STRICT_WORKSPACE=true`.
 
 ## Deployment Examples
 
-### Native Install (Mac Mini, Linux box, etc.)
+### Native install (no Docker)
 ```bash
 OPENCLAW_GATEWAY_URL="http://localhost:18789"
 OPENCLAW_NATIVE=true
@@ -188,9 +183,10 @@ OPENCLAW_SLACK_ENABLED=true
 
 See [`examples/`](examples/) for ready-to-use `.env` templates:
 
+- **[`native.env`](examples/native.env)** — Gateway running directly on this machine, no Docker
 - **[`local-docker.env`](examples/local-docker.env)** — Gateway running locally via Docker Compose
-- **[`remote-ssh.env`](examples/remote-ssh.env)** — Gateway on a remote NAS/VPS via SSH
-- **[`api-only.env`](examples/api-only.env)** — Cloud-hosted gateway, no container access
+- **[`remote-ssh.env`](examples/remote-ssh.env)** — Gateway on a remote host via SSH
+- **[`api-only.env`](examples/api-only.env)** — Gateway reachable over HTTP, no container access
 
 ## How It Works
 
@@ -202,7 +198,7 @@ See [`examples/`](examples/) for ready-to-use `.env` templates:
 
 ## Harness Self-Test
 
-`./selftest/run.sh` checks the harness itself offline (fixtures + stubs, no gateway): env-over-`.env` precedence, thinking levels in `docs-schema.json`, plugin-manifest candidate filtering, the native version probe, token handling in `lib/channel-liveness.py` and the custom-provider probe (secrets go to curl on stdin via `-H @-`, never argv — enforced by a static scan of every script incl. `tests/local/`), `OPENCLAW_HTTP_TIMEOUT` validation, and that every `curl` in `tests/` carries exactly one `--max-time`. New probes must pass credentials the same way.
+`./selftest/run.sh` checks the harness itself offline (fixtures + stubs, no gateway): env-over-`.env` precedence, thinking levels in `docs-schema.json`, plugin-manifest candidate filtering, the native version probe, token handling in `lib/channel-liveness.py` and the custom-provider probe (secrets go to curl on stdin via `-H @-`, never argv — enforced by a static scan of every script incl. `tests/local/`), `OPENCLAW_HTTP_TIMEOUT` validation, that every `curl` in `tests/` carries exactly one `--max-time`, and that context optimization stays off for a stock workspace unless `OPENCLAW_STRICT_WORKSPACE=true`. New probes must pass credentials the same way.
 
 ## Adding Your Own Tests
 

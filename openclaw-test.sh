@@ -14,7 +14,8 @@
 #
 # Sections: core, config, cron, plugins, memory, channels,
 #           runtime, environment, context, latency, custom-provider
-#           + any tests/local/*.sh modules (deployment-specific)
+#           + any tests/local/*.sh modules (yours; that directory is gitignored)
+# context runs only with container access and OPENCLAW_STRICT_WORKSPACE=true.
 
 set -uo pipefail
 
