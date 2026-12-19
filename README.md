@@ -2,11 +2,11 @@
 
 # OpenClaw E2E Test Suite
 
-> **Note**: The homelab gateway runs **natively on the Mac Mini M4 Pro** (not in Docker). For homelab testing, use the local test suite at `~/.openclaw/bin/openclaw-test.sh` (200+ tests). This E2E suite is designed for testing Docker-based or remote gateway deployments.
+> **Note**: The homelab gateway runs **natively on the Mac Mini M4 Pro**. For homelab testing, use the local test suite at `~/.openclaw/bin/openclaw-test.sh` (370 tests across 28 sections). This repository is the portable suite for other gateway deployments.
 
 Post-update end-to-end tests for [OpenClaw](https://openclaw.ai) gateway deployments. Catches regressions after updates, config changes, or infrastructure modifications.
 
-**~117 tests across 11 categories** — runs in under 2 minutes. Zero dependencies beyond `bash`, `curl`, and `python3`.
+**110 tests across 11 categories** when container access, Slack, Discord, and a memory server are configured. Ten categories have fixed counts (the table below) that sum to 110. Custom-provider adds one endpoint check plus one check per configured model. Runs in under 2 minutes. Zero dependencies beyond `bash`, `curl`, and `python3`.
 
 ## Quick Start
 
@@ -62,6 +62,8 @@ Container: local → openclaw-gateway
   106 passed, 0 failed, 3 skipped
 ════════════════════════════════════════
 ```
+
+The transcript is abbreviated. Current section sizes are in the table below: 110 tests when container access, Slack, Discord, and a memory server are configured.
 
 Tests **skip** (not fail) when a feature isn't configured. Start with just a gateway URL and add more as needed.
 
@@ -119,9 +121,9 @@ OPENCLAW_CONTAINER="openclaw-gateway"
 OPENCLAW_NATIVE=true
 # OPENCLAW_MAC_CONFIG_DIR="$HOME/.openclaw"  # Default — change if non-standard
 ```
-Reads config files and logs from disk. Runs ~80 of ~95 tests. Docker-specific tests (inspect, stats, healthcheck) skip gracefully.
+Reads config files and logs from disk. Ten tests skip because Docker inspect and stats are empty: health, CPU, memory, PIDs, healthcheck, restart count, PID limit, uptime, memory limit, and startup latency. Two more skip because native mode has no container user and cannot read the gateway process environment. With Slack, Discord, and a memory server configured, the other 98 of the 110 tests run.
 
-**Method D: API-only** — leave all access vars empty. Only core HTTP, memory, and latency tests run (~36 tests).
+**Method D: API-only** — leave all access vars empty. Runs the core HTTP check (1) and latency (5). When `OPENCLAW_MEMORY_SERVER_URL` is set, the memory section (21) runs too: 27 tests with a memory server, 6 without.
 
 ### Optional Features
 
